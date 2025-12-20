@@ -1,7 +1,8 @@
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Text } from "@react-three/drei";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, memo } from "react";
 import type { Group } from "three";
+import * as THREE from "three";
 import {
   type MatrixChar,
   createMatrixChar,
@@ -12,50 +13,40 @@ import { RippleManager } from "../effects/RippleEffect";
 import type { NormalizedPosition } from "../schemas/interaction";
 
 /**
- * Convert HSL to hex color string
+ * Convert HSL to Three.js Color
  */
-function hslToHex(h: number, s: number, l: number): string {
+function hslToColor(h: number, s: number, l: number, target: THREE.Color): void {
   const hNorm = ((h % 1) + 1) % 1;
-  const c = (1 - Math.abs(2 * l - 1)) * s;
-  const x = c * (1 - Math.abs(((hNorm * 6) % 2) - 1));
-  const m = l - c / 2;
-  let r = 0,
-    g = 0,
-    b = 0;
-
-  if (hNorm < 1 / 6) {
-    r = c;
-    g = x;
-  } else if (hNorm < 2 / 6) {
-    r = x;
-    g = c;
-  } else if (hNorm < 3 / 6) {
-    g = c;
-    b = x;
-  } else if (hNorm < 4 / 6) {
-    g = x;
-    b = c;
-  } else if (hNorm < 5 / 6) {
-    r = x;
-    b = c;
-  } else {
-    r = c;
-    b = x;
-  }
-
-  const toHex = (v: number) =>
-    Math.round((v + m) * 255)
-      .toString(16)
-      .padStart(2, "0");
-  return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+  target.setHSL(hNorm, s, l);
 }
+
+interface CharTextProps {
+  charRef: React.RefObject<THREE.Mesh>;
+  initialChar: string;
+  charSize: number;
+}
+
+// Memoized Text component to prevent unnecessary re-renders
+const CharText = memo(function CharText({ charRef, initialChar, charSize }: CharTextProps) {
+  return (
+    <Text
+      ref={charRef as React.RefObject<THREE.Mesh>}
+      fontSize={charSize}
+      anchorX="center"
+      anchorY="middle"
+      characters="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+    >
+      {initialChar}
+    </Text>
+  );
+});
 
 interface MatrixColumnProps {
   x: number;
   columnIndex: number;
   charCount: number;
   baseCharSize: number;
-  pointerPos: NormalizedPosition | null;
+  pointerPosRef: React.RefObject<NormalizedPosition | null>;
   rippleManager: RippleManager;
   avoidanceRadius: number;
   avoidanceStrength: number;
@@ -67,7 +58,7 @@ function MatrixColumn({
   columnIndex,
   charCount,
   baseCharSize,
-  pointerPos,
+  pointerPosRef,
   rippleManager,
   avoidanceRadius,
   avoidanceStrength,
@@ -77,112 +68,145 @@ function MatrixColumn({
   const groupRef = useRef<Group>(null);
   const lastTimeRef = useRef(Date.now());
 
-  const [chars, setChars] = useState<MatrixChar[]>(() => {
-    const result: MatrixChar[] = [];
-    const spacing = baseCharSize * 1.8; // More spacing between characters
+  // Store char data in ref to avoid React re-renders
+  const charsRef = useRef<MatrixChar[]>([]);
+  const textRefsRef = useRef<React.RefObject<THREE.Mesh>[]>([]);
+  const colorRef = useRef(new THREE.Color());
+
+  // Initialize chars only once
+  const initialData = useMemo(() => {
+    const chars: MatrixChar[] = [];
+    const refs: React.RefObject<THREE.Mesh>[] = [];
+    const spacing = baseCharSize * 1.8;
+
     for (let i = 0; i < charCount; i++) {
       const startY = viewport.height / 2 + i * spacing - Math.random() * viewport.height * 2;
-      result.push(createMatrixChar(x, startY, columnIndex, i));
+      chars.push(createMatrixChar(x, startY, columnIndex, i));
+      refs.push({ current: null } as React.RefObject<THREE.Mesh>);
     }
-    return result;
-  });
 
+    charsRef.current = chars;
+    textRefsRef.current = refs;
+
+    return { chars, refs };
+  }, [x, columnIndex, charCount, baseCharSize, viewport.height]);
+
+  // Update chars in useFrame without React state updates
   useFrame(() => {
     const now = Date.now();
-    const deltaTime = Math.min(now - lastTimeRef.current, 50); // Cap delta to prevent jumps
+    const deltaTime = Math.min(now - lastTimeRef.current, 50);
     lastTimeRef.current = now;
 
-    setChars((prevChars) =>
-      prevChars.map((char) =>
-        updateMatrixChar(
-          char,
-          deltaTime,
-          viewport.height,
-          pointerPos,
-          avoidanceRadius,
-          avoidanceStrength,
-          globalTimeRef.current
-        )
-      )
-    );
+    const pointerPos = pointerPosRef.current;
+    const chars = charsRef.current;
+    const textRefs = textRefsRef.current;
+
+    for (let i = 0; i < chars.length; i++) {
+      const char = chars[i];
+      if (!char) continue;
+
+      // Update char data in place
+      const updated = updateMatrixChar(
+        char,
+        deltaTime,
+        viewport.height,
+        pointerPos,
+        avoidanceRadius,
+        avoidanceStrength,
+        globalTimeRef.current
+      );
+      chars[i] = updated;
+
+      // Update Three.js object directly
+      const textRef = textRefs[i];
+      const mesh = textRef?.current;
+      if (!mesh) continue;
+
+      // Update visibility
+      if (updated.life < 0.05) {
+        mesh.visible = false;
+        continue;
+      }
+      mesh.visible = true;
+
+      // Update position
+      mesh.position.set(updated.x, updated.y, updated.z);
+
+      // Calculate color
+      const normalizedPos: NormalizedPosition = {
+        x: updated.x / (viewport.width / 2),
+        y: updated.y / (viewport.height / 2),
+      };
+      const rippleInfluence = rippleManager.getTotalInfluence(normalizedPos);
+      const waveOffset = getGlobalWaveOffset(updated.x, updated.y, globalTimeRef.current);
+
+      const baseHue = 0.36 + updated.hueShift + rippleInfluence.hueShift * 0.5 + waveOffset;
+      const saturation = 0.6 + updated.life * 0.3 + rippleInfluence.intensity * 0.1;
+      const depthDim = 0.7 + updated.depth * 0.3;
+      const lightness = Math.min(0.85,
+        (0.25 + updated.brightness * 0.35 + rippleInfluence.intensity * 0.25) *
+        updated.life * depthDim
+      );
+
+      // Update material color and opacity
+      hslToColor(baseHue, saturation, lightness, colorRef.current);
+
+      const material = mesh.material as THREE.MeshBasicMaterial;
+      if (material && material.color) {
+        material.color.copy(colorRef.current);
+        material.opacity = updated.life;
+        material.transparent = true;
+      }
+
+      // Update scale based on depth
+      const scale = 0.6 + updated.depth * 0.5;
+      mesh.scale.setScalar(scale);
+    }
   });
 
   return (
     <group ref={groupRef}>
-      {chars.map((char, index) => {
-        // Skip nearly invisible characters for performance
-        if (char.life < 0.05) return null;
-
-        const normalizedPos: NormalizedPosition = {
-          x: char.x / (viewport.width / 2),
-          y: char.y / (viewport.height / 2),
-        };
-        const rippleInfluence = rippleManager.getTotalInfluence(normalizedPos);
-        const waveOffset = getGlobalWaveOffset(char.x, char.y, globalTimeRef.current);
-
-        // Organic color calculation
-        // Base hue around green (0.33) with subtle variations toward cyan (0.5) or yellow-green (0.25)
-        const baseHue = 0.36 + char.hueShift + rippleInfluence.hueShift * 0.5 + waveOffset;
-
-        // Saturation varies with life and ripple
-        const saturation = 0.6 + char.life * 0.3 + rippleInfluence.intensity * 0.1;
-
-        // Lightness affected by brightness, life, depth, and ripple
-        const depthDim = 0.7 + char.depth * 0.3; // Farther = dimmer
-        const lightness =
-          (0.25 + char.brightness * 0.35 + rippleInfluence.intensity * 0.25) *
-          char.life *
-          depthDim;
-
-        const color = hslToHex(baseHue, saturation, Math.min(0.85, lightness));
-
-        // Size varies with depth
-        const charSize = baseCharSize * (0.6 + char.depth * 0.5);
-
-        // Opacity based on life
-        const opacity = char.life;
+      {initialData.refs.map((ref, index) => {
+        const char = initialData.chars[index];
+        if (!char) return null;
 
         return (
-          <Text
+          <CharText
             key={`${columnIndex}-${index}`}
-            position={[char.x, char.y, char.z]}
-            fontSize={charSize}
-            color={color}
-            anchorX="center"
-            anchorY="middle"
-            fillOpacity={opacity}
-            characters="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
-          >
-            {char.char}
-          </Text>
+            charRef={ref}
+            initialChar={char.char}
+            charSize={baseCharSize}
+          />
         );
       })}
     </group>
   );
 }
 
+// Memoize MatrixColumn to prevent re-renders when parent updates
+const MemoizedMatrixColumn = memo(MatrixColumn);
+
 interface MatrixSceneProps {
-  pointerPos: NormalizedPosition | null;
+  pointerPosRef: React.RefObject<NormalizedPosition | null>;
   rippleManager: RippleManager;
 }
 
-function MatrixScene({ pointerPos, rippleManager }: MatrixSceneProps) {
+function MatrixScene({ pointerPosRef, rippleManager }: MatrixSceneProps) {
   const { viewport } = useThree();
   const globalTimeRef = useRef(Date.now());
 
   const baseCharSize = useMemo(() => {
-    // Responsive character size - slightly larger for readability
     const baseSize = Math.min(viewport.width, viewport.height) * 0.025;
     return Math.max(0.35, Math.min(0.9, baseSize));
   }, [viewport.width, viewport.height]);
 
   const columns = useMemo(() => {
-    const spacing = baseCharSize * 2.0; // Wider spacing for organic feel
+    const spacing = baseCharSize * 2.0;
     const columnCount = Math.ceil(viewport.width / spacing) + 2;
     const startX = -viewport.width / 2 - spacing;
 
     return Array.from({ length: columnCount }, (_, i) => ({
-      x: startX + i * spacing + (Math.random() - 0.5) * spacing * 0.3, // Slight randomness
+      x: startX + i * spacing + (Math.random() - 0.5) * spacing * 0.3,
       index: i,
     }));
   }, [viewport.width, baseCharSize]);
@@ -191,7 +215,6 @@ function MatrixScene({ pointerPos, rippleManager }: MatrixSceneProps) {
     return Math.ceil((viewport.height * 1.5) / (baseCharSize * 1.8)) + 3;
   }, [viewport.height, baseCharSize]);
 
-  // Update global time and ripples
   useFrame(() => {
     globalTimeRef.current = Date.now();
     rippleManager.update();
@@ -200,13 +223,13 @@ function MatrixScene({ pointerPos, rippleManager }: MatrixSceneProps) {
   return (
     <>
       {columns.map((col) => (
-        <MatrixColumn
+        <MemoizedMatrixColumn
           key={col.index}
           x={col.x}
           columnIndex={col.index}
           charCount={charCountPerColumn}
           baseCharSize={baseCharSize}
-          pointerPos={pointerPos}
+          pointerPosRef={pointerPosRef}
           rippleManager={rippleManager}
           avoidanceRadius={2.5}
           avoidanceStrength={1.2}
@@ -223,6 +246,10 @@ interface MatrixRainProps {
 }
 
 export function MatrixRain({ pointerPos, rippleManager }: MatrixRainProps) {
+  // Use ref to pass pointer position without causing re-renders
+  const pointerPosRef = useRef<NormalizedPosition | null>(pointerPos);
+  pointerPosRef.current = pointerPos;
+
   const handleCreated = useCallback(() => {
     // Canvas is ready
   }, []);
@@ -235,7 +262,7 @@ export function MatrixRain({ pointerPos, rippleManager }: MatrixRainProps) {
       style={{ background: "#050505" }}
     >
       <color attach="background" args={["#050505"]} />
-      <MatrixScene pointerPos={pointerPos} rippleManager={rippleManager} />
+      <MatrixScene pointerPosRef={pointerPosRef} rippleManager={rippleManager} />
     </Canvas>
   );
 }
