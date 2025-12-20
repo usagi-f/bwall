@@ -4,6 +4,18 @@ import { z } from "zod";
  * Matrix Rain Configuration Schema
  */
 export const MatrixConfigSchema = z.object({
+  // Font settings
+  font: z.object({
+    /** URL to custom font file (woff/woff2). If null, uses system monospace */
+    url: z.string().nullable().default("/fonts/sample.woff"),
+    /** Font family name to register */
+    family: z.string().default("MatrixFont"),
+    /** Font weight */
+    weight: z.enum(["normal", "bold", "100", "200", "300", "400", "500", "600", "700", "800", "900"]).default("bold"),
+    /** Fallback font if custom font fails to load */
+    fallback: z.string().default("monospace"),
+  }),
+
   // Character size
   character: z.object({
     /** Base size multiplier (0.01 - 0.1) */
@@ -157,6 +169,7 @@ export const defaultMatrixConfig: MatrixConfig = MatrixConfigSchema.parse({});
  */
 export function createMatrixConfig(overrides: Partial<MatrixConfig>): MatrixConfig {
   return MatrixConfigSchema.parse({
+    font: { ...defaultMatrixConfig.font, ...overrides.font },
     character: { ...defaultMatrixConfig.character, ...overrides.character },
     spacing: { ...defaultMatrixConfig.spacing, ...overrides.spacing },
     speed: { ...defaultMatrixConfig.speed, ...overrides.speed },

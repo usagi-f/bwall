@@ -1,5 +1,5 @@
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { useCallback, useMemo, useRef, useEffect } from "react";
+import { useCallback, useMemo, useRef, useEffect, useState } from "react";
 import * as THREE from "three";
 import {
   type MatrixChar,
@@ -12,8 +12,42 @@ import { RippleManager } from "../effects/RippleEffect";
 import type { NormalizedPosition } from "../schemas/interaction";
 import { type MatrixConfig, defaultMatrixConfig } from "../config/matrixConfig";
 
-// Create character texture atlas
-function createCharacterAtlas(): { texture: THREE.CanvasTexture; charUVs: Map<string, number> } {
+/**
+ * Load a custom font from URL
+ */
+async function loadCustomFont(
+  url: string,
+  family: string,
+  weight: string
+): Promise<FontFace> {
+  const font = new FontFace(family, `url(${url})`, {
+    weight: weight,
+    style: "normal",
+  });
+
+  const loadedFont = await font.load();
+  document.fonts.add(loadedFont);
+  return loadedFont;
+}
+
+/**
+ * Get the font string for canvas context
+ */
+function getFontString(
+  fontSize: number,
+  family: string,
+  weight: string,
+  fallback: string
+): string {
+  return `${weight} ${fontSize}px "${family}", ${fallback}`;
+}
+
+// Create character texture atlas with custom font support
+function createCharacterAtlas(
+  fontFamily: string,
+  fontWeight: string,
+  fontFallback: string
+): { texture: THREE.CanvasTexture; charUVs: Map<string, number> } {
   const canvas = document.createElement("canvas");
   const size = 512;
   const cols = 6;
@@ -30,7 +64,7 @@ function createCharacterAtlas(): { texture: THREE.CanvasTexture; charUVs: Map<st
   ctx.fillRect(0, 0, size, size);
 
   const fontSize = cellSize * 0.8;
-  ctx.font = `bold ${fontSize}px monospace`;
+  ctx.font = getFontString(fontSize, fontFamily, fontWeight, fontFallback);
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillStyle = "#ffffff";
@@ -120,9 +154,34 @@ function MatrixInstances({ pointerPosRef, rippleManager, config }: MatrixInstanc
   const meshRef = useRef<THREE.InstancedMesh>(null);
   const lastTimeRef = useRef(Date.now());
   const globalTimeRef = useRef(Date.now());
+  const [fontLoaded, setFontLoaded] = useState(false);
+  const [atlasKey, setAtlasKey] = useState(0);
 
-  // Create atlas once
-  const { texture, charUVs } = useMemo(() => createCharacterAtlas(), []);
+  // Load custom font
+  useEffect(() => {
+    const { font } = config;
+
+    if (font.url) {
+      loadCustomFont(font.url, font.family, font.weight)
+        .then(() => {
+          setFontLoaded(true);
+          setAtlasKey((k) => k + 1); // Trigger atlas recreation
+        })
+        .catch((err) => {
+          console.warn(`Failed to load custom font from ${font.url}, using fallback:`, err);
+          setFontLoaded(true); // Continue with fallback
+          setAtlasKey((k) => k + 1);
+        });
+    } else {
+      setFontLoaded(true);
+    }
+  }, [config.font.url, config.font.family, config.font.weight]);
+
+  // Create atlas with custom font (recreate when font loads or config changes)
+  const { texture, charUVs } = useMemo(() => {
+    const { font } = config;
+    return createCharacterAtlas(font.family, font.weight, font.fallback);
+  }, [config.font.family, config.font.weight, config.font.fallback, atlasKey]);
 
   // Calculate layout using config
   const { chars, instanceCount, baseCharSize } = useMemo(() => {
@@ -331,4 +390,4 @@ export function MatrixRain({ pointerPos, rippleManager, config = defaultMatrixCo
 }
 
 export { RippleManager };
-export { defaultMatrixConfig, type MatrixConfig } from "../config/matrixConfig";
+export { defaultMatrixConfig, createMatrixConfig, type MatrixConfig } from "../config/matrixConfig";
