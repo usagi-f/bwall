@@ -297,6 +297,7 @@ function MatrixInstances({ pointerPosRef, rippleManager, config }: MatrixInstanc
       const updated = updateMatrixChar(
         char,
         deltaTime,
+        viewport.width,
         viewport.height,
         pointerPos,
         config.interaction.avoidanceRadius,

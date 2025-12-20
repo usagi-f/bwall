@@ -95,6 +95,7 @@ function easeInOut(t: number): number {
 export function updateMatrixChar(
   char: MatrixChar,
   deltaTime: number,
+  screenWidth: number,
   screenHeight: number,
   pointerPos: NormalizedPosition | null,
   avoidanceRadius: number,
@@ -150,7 +151,7 @@ export function updateMatrixChar(
 
   // Mouse/touch interaction
   if (pointerPos) {
-    const pointerX = pointerPos.x * (screenHeight * 0.8);
+    const pointerX = pointerPos.x * (screenWidth / 2);
     const pointerY = pointerPos.y * (screenHeight / 2);
     const dx = updated.x - pointerX;
     const dy = updated.y - pointerY;
