@@ -1,4 +1,4 @@
-import { Canvas, useFrame, useThree, extend } from "@react-three/fiber";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useCallback, useMemo, useRef, useEffect } from "react";
 import * as THREE from "three";
 import {
@@ -10,6 +10,7 @@ import {
 } from "../effects/MatrixCharacter";
 import { RippleManager } from "../effects/RippleEffect";
 import type { NormalizedPosition } from "../schemas/interaction";
+import { type MatrixConfig, defaultMatrixConfig } from "../config/matrixConfig";
 
 // Create character texture atlas
 function createCharacterAtlas(): { texture: THREE.CanvasTexture; charUVs: Map<string, number> } {
@@ -111,9 +112,10 @@ const fragmentShader = `
 interface MatrixInstancesProps {
   pointerPosRef: React.RefObject<NormalizedPosition | null>;
   rippleManager: RippleManager;
+  config: MatrixConfig;
 }
 
-function MatrixInstances({ pointerPosRef, rippleManager }: MatrixInstancesProps) {
+function MatrixInstances({ pointerPosRef, rippleManager, config }: MatrixInstancesProps) {
   const { viewport } = useThree();
   const meshRef = useRef<THREE.InstancedMesh>(null);
   const lastTimeRef = useRef(Date.now());
@@ -122,13 +124,14 @@ function MatrixInstances({ pointerPosRef, rippleManager }: MatrixInstancesProps)
   // Create atlas once
   const { texture, charUVs } = useMemo(() => createCharacterAtlas(), []);
 
-  // Calculate layout
+  // Calculate layout using config
   const { chars, instanceCount, baseCharSize } = useMemo(() => {
-    const baseSize = Math.min(viewport.width, viewport.height) * 0.025;
-    const charSize = Math.max(0.35, Math.min(0.9, baseSize));
+    const { character, spacing } = config;
+    const baseSize = Math.min(viewport.width, viewport.height) * character.sizeMultiplier;
+    const charSize = Math.max(character.minSize, Math.min(character.maxSize, baseSize));
 
-    const colSpacing = charSize * 2.0;
-    const rowSpacing = charSize * 1.8;
+    const colSpacing = charSize * spacing.columnMultiplier;
+    const rowSpacing = charSize * spacing.rowMultiplier;
     const columnCount = Math.ceil(viewport.width / colSpacing) + 2;
     const charCountPerColumn = Math.ceil((viewport.height * 1.5) / rowSpacing) + 3;
 
@@ -136,15 +139,15 @@ function MatrixInstances({ pointerPosRef, rippleManager }: MatrixInstancesProps)
     const allChars: MatrixChar[] = [];
 
     for (let c = 0; c < columnCount; c++) {
-      const colX = startX + c * colSpacing + (Math.random() - 0.5) * colSpacing * 0.3;
+      const colX = startX + c * colSpacing + (Math.random() - 0.5) * colSpacing * spacing.columnRandomness;
       for (let r = 0; r < charCountPerColumn; r++) {
         const startY = viewport.height / 2 + r * rowSpacing - Math.random() * viewport.height * 2;
-        allChars.push(createMatrixChar(colX, startY, c, r));
+        allChars.push(createMatrixChar(colX, startY, c, r, config));
       }
     }
 
     return { chars: allChars, instanceCount: allChars.length, baseCharSize: charSize };
-  }, [viewport.width, viewport.height]);
+  }, [viewport.width, viewport.height, config]);
 
   // Store chars in ref for mutation
   const charsRef = useRef(chars);
@@ -200,13 +203,13 @@ function MatrixInstances({ pointerPosRef, rippleManager }: MatrixInstancesProps)
 
       const charIndex = charUVs.get(char.char) ?? 0;
       charIndexArray[i] = charIndex;
-      scaleArray[i] = 0.6 + char.depth * 0.5;
+      scaleArray[i] = config.character.depthScaleMin + char.depth * config.character.depthScaleRange;
     }
 
     mesh.instanceMatrix.needsUpdate = true;
     (geometry.attributes.instanceCharIndex as THREE.BufferAttribute).needsUpdate = true;
     (geometry.attributes.instanceScale as THREE.BufferAttribute).needsUpdate = true;
-  }, [instanceCount, charUVs, dummy, geometry, charIndexArray, scaleArray]);
+  }, [instanceCount, charUVs, dummy, geometry, charIndexArray, scaleArray, config]);
 
   // Update loop
   useFrame(() => {
@@ -238,9 +241,10 @@ function MatrixInstances({ pointerPosRef, rippleManager }: MatrixInstancesProps)
         deltaTime,
         viewport.height,
         pointerPos,
-        2.5,
-        1.2,
-        globalTimeRef.current
+        config.interaction.avoidanceRadius,
+        config.interaction.avoidanceStrength,
+        globalTimeRef.current,
+        config
       );
       charsRef.current[i] = updated;
 
@@ -249,19 +253,20 @@ function MatrixInstances({ pointerPosRef, rippleManager }: MatrixInstancesProps)
       dummy.updateMatrix();
       mesh.setMatrixAt(i, dummy.matrix);
 
-      // Calculate color
+      // Calculate color using config
       const normalizedPos: NormalizedPosition = {
         x: updated.x / (viewport.width / 2),
         y: updated.y / (viewport.height / 2),
       };
       const rippleInfluence = rippleManager.getTotalInfluence(normalizedPos);
-      const waveOffset = getGlobalWaveOffset(updated.x, updated.y, globalTimeRef.current);
+      const waveOffset = getGlobalWaveOffset(updated.x, updated.y, globalTimeRef.current, config);
 
-      const baseHue = 0.36 + updated.hueShift + rippleInfluence.hueShift * 0.5 + waveOffset;
-      const saturation = 0.6 + updated.life * 0.3 + rippleInfluence.intensity * 0.1;
-      const depthDim = 0.7 + updated.depth * 0.3;
-      const lightness = Math.min(0.85,
-        (0.25 + updated.brightness * 0.35 + rippleInfluence.intensity * 0.25) *
+      const { color, ripple } = config;
+      const baseHue = color.baseHue + updated.hueShift + rippleInfluence.hueShift * ripple.hueShiftMultiplier + waveOffset;
+      const saturation = color.baseSaturation + updated.life * color.lifeSaturationBoost + rippleInfluence.intensity * ripple.saturationBoost;
+      const depthDim = color.depthDimBase + updated.depth * color.depthDimRange;
+      const lightness = Math.min(color.maxLightness,
+        (color.baseLightness + updated.brightness * color.brightnessLightnessBoost + rippleInfluence.intensity * ripple.lightnessBoost) *
         updated.life * depthDim
       );
 
@@ -272,14 +277,14 @@ function MatrixInstances({ pointerPosRef, rippleManager }: MatrixInstancesProps)
       colorArray[idx3 + 1] = tempColor.g;
       colorArray[idx3 + 2] = tempColor.b;
 
-      opacityArray[i] = updated.life < 0.05 ? 0 : updated.life;
+      opacityArray[i] = updated.life < config.life.minVisible ? 0 : updated.life;
 
       // Update char index if changed
       const newCharIndex = charUVs.get(updated.char) ?? 0;
       charIndexArray[i] = newCharIndex;
 
-      // Update scale
-      scaleArray[i] = 0.6 + updated.depth * 0.5;
+      // Update scale using config
+      scaleArray[i] = config.character.depthScaleMin + updated.depth * config.character.depthScaleRange;
     }
 
     mesh.instanceMatrix.needsUpdate = true;
@@ -301,9 +306,10 @@ function MatrixInstances({ pointerPosRef, rippleManager }: MatrixInstancesProps)
 interface MatrixRainProps {
   pointerPos: NormalizedPosition | null;
   rippleManager: RippleManager;
+  config?: MatrixConfig;
 }
 
-export function MatrixRain({ pointerPos, rippleManager }: MatrixRainProps) {
+export function MatrixRain({ pointerPos, rippleManager, config = defaultMatrixConfig }: MatrixRainProps) {
   const pointerPosRef = useRef<NormalizedPosition | null>(pointerPos);
   pointerPosRef.current = pointerPos;
 
@@ -319,9 +325,10 @@ export function MatrixRain({ pointerPos, rippleManager }: MatrixRainProps) {
       style={{ background: "#050505" }}
     >
       <color attach="background" args={["#050505"]} />
-      <MatrixInstances pointerPosRef={pointerPosRef} rippleManager={rippleManager} />
+      <MatrixInstances pointerPosRef={pointerPosRef} rippleManager={rippleManager} config={config} />
     </Canvas>
   );
 }
 
 export { RippleManager };
+export { defaultMatrixConfig, type MatrixConfig } from "../config/matrixConfig";

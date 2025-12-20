@@ -1,4 +1,5 @@
 import type { NormalizedPosition } from "../schemas/interaction";
+import { type MatrixConfig, defaultMatrixConfig } from "../config/matrixConfig";
 
 /**
  * Characters used in the matrix rain effect
@@ -28,15 +29,14 @@ export interface MatrixChar {
   originalX: number;
   changeTimer: number;
   changeInterval: number;
-  // Organic movement parameters
   phase: number;
   phaseSpeed: number;
   swayAmplitude: number;
   breathPhase: number;
   breathSpeed: number;
-  life: number; // 0-1, affects visibility
+  life: number;
   targetLife: number;
-  depth: number; // z-depth for parallax
+  depth: number;
 }
 
 /**
@@ -46,29 +46,31 @@ export function createMatrixChar(
   x: number,
   startY: number,
   columnIndex: number,
-  rowIndex: number
+  rowIndex: number,
+  config: MatrixConfig = defaultMatrixConfig
 ): MatrixChar {
-  const depth = 0.5 + Math.random() * 0.5; // 0.5-1.0, affects size and speed
+  const depth = 0.5 + Math.random() * 0.5;
+  const { speed, sway, brightness, color, characterChange } = config;
+
   return {
     x,
     y: startY,
-    z: (1 - depth) * 2, // farther = smaller z
+    z: (1 - depth) * 2,
     char: getRandomCharacter(),
-    speed: (0.08 + Math.random() * 0.12) * depth, // Much slower, depth affects speed
-    brightness: 0.3 + Math.random() * 0.4,
-    baseBrightness: 0.3 + Math.random() * 0.4,
-    hueShift: Math.random() * 0.15 - 0.075,
+    speed: (speed.min + Math.random() * speed.range) * depth,
+    brightness: brightness.baseMin + Math.random() * brightness.baseRange,
+    baseBrightness: brightness.baseMin + Math.random() * brightness.baseRange,
+    hueShift: Math.random() * color.hueShiftRange - color.hueShiftRange / 2,
     originalX: x,
     changeTimer: 0,
-    changeInterval: 3000 + Math.random() * 8000, // Much slower character changes
-    // Organic movement
+    changeInterval: characterChange.intervalMin + Math.random() * characterChange.intervalRange,
     phase: Math.random() * Math.PI * 2,
-    phaseSpeed: 0.0005 + Math.random() * 0.001, // Very slow phase progression
-    swayAmplitude: 0.02 + Math.random() * 0.04, // Subtle sway
+    phaseSpeed: sway.phaseSpeedMin + Math.random() * sway.phaseSpeedRange,
+    swayAmplitude: sway.amplitudeMin + Math.random() * sway.amplitudeRange,
     breathPhase: Math.random() * Math.PI * 2,
-    breathSpeed: 0.001 + Math.random() * 0.002, // Slow breathing
+    breathSpeed: brightness.breathSpeedMin + Math.random() * brightness.breathSpeedRange,
     life: Math.random(),
-    targetLife: Math.random() > 0.3 ? 1 : 0.2, // Most visible, some dim
+    targetLife: Math.random() > 0.3 ? 1 : 0.2,
     depth,
   };
 }
@@ -97,55 +99,56 @@ export function updateMatrixChar(
   pointerPos: NormalizedPosition | null,
   avoidanceRadius: number,
   avoidanceStrength: number,
-  globalTime: number
+  globalTime: number,
+  config: MatrixConfig = defaultMatrixConfig
 ): MatrixChar {
   const updated = { ...char };
+  const { speed, sway, brightness, life, characterChange } = config;
 
   // Update phase for wave motion
   updated.phase += char.phaseSpeed * deltaTime;
   updated.breathPhase += char.breathSpeed * deltaTime;
 
-  // Organic falling - very slow, with slight acceleration variation
-  const speedVariation = 1 + Math.sin(globalTime * 0.0003 + char.phase) * 0.2;
-  updated.y -= char.speed * deltaTime * 0.008 * speedVariation;
+  // Organic falling with speed variation
+  const speedVariation = 1 + Math.sin(globalTime * speed.variationFrequency + char.phase) * speed.variationAmplitude;
+  updated.y -= char.speed * deltaTime * speed.multiplier * speedVariation;
 
-  // Gentle horizontal sway - like seaweed or floating particles
-  const swayOffset = Math.sin(updated.phase + updated.y * 0.1) * char.swayAmplitude;
+  // Gentle horizontal sway
+  const swayOffset = Math.sin(updated.phase + updated.y * sway.yInfluence) * char.swayAmplitude;
   const targetX = char.originalX + swayOffset;
 
   // Breathing brightness effect
-  const breathEffect = Math.sin(updated.breathPhase) * 0.15;
+  const breathEffect = Math.sin(updated.breathPhase) * brightness.breathAmplitude;
   updated.brightness = char.baseBrightness + breathEffect;
 
-  // Life transition (fade in/out organically)
-  updated.life = lerp(updated.life, updated.targetLife, 0.01);
+  // Life transition
+  updated.life = lerp(updated.life, updated.targetLife, life.transitionSpeed);
 
-  // Occasionally change target life for organic appearance/disappearance
-  if (Math.random() < 0.0001 * deltaTime) {
+  // Occasionally change target life
+  if (Math.random() < life.changeChance * deltaTime) {
     updated.targetLife = Math.random() > 0.2 ? 0.7 + Math.random() * 0.3 : 0.1 + Math.random() * 0.2;
   }
 
-  // Reset if off screen - with variation
+  // Reset if off screen
   if (updated.y < -screenHeight / 2 - 20) {
     updated.y = screenHeight / 2 + 10 + Math.random() * 30;
     updated.char = getRandomCharacter();
-    updated.baseBrightness = 0.3 + Math.random() * 0.4;
+    updated.baseBrightness = brightness.baseMin + Math.random() * brightness.baseRange;
     updated.targetLife = Math.random() > 0.3 ? 0.8 + Math.random() * 0.2 : 0.2;
-    updated.life = 0; // Fade in when recycled
+    updated.life = 0;
   }
 
-  // Character change timer - very slow, organic changes
+  // Character change timer
   updated.changeTimer += deltaTime;
   if (updated.changeTimer >= updated.changeInterval) {
     updated.changeTimer = 0;
-    updated.changeInterval = 3000 + Math.random() * 8000;
-    // Smooth transition: sometimes keep the same character
-    if (Math.random() > 0.3) {
+    updated.changeInterval = characterChange.intervalMin + Math.random() * characterChange.intervalRange;
+    if (Math.random() > characterChange.keepChance) {
       updated.char = getRandomCharacter();
     }
   }
 
-  // Mouse/touch interaction - gentle avoidance
+  // Mouse/touch interaction
   if (pointerPos) {
     const pointerX = pointerPos.x * (screenHeight * 0.8);
     const pointerY = pointerPos.y * (screenHeight / 2);
@@ -157,17 +160,14 @@ export function updateMatrixChar(
       const normalizedDist = distance / avoidanceRadius;
       const force = easeInOut(1 - normalizedDist) * avoidanceStrength;
       const pushX = (dx / distance) * force;
-      const pushY = (dy / distance) * force * 0.3; // Less vertical push
+      const pushY = (dy / distance) * force * 0.3;
       updated.x = lerp(updated.x, char.originalX + pushX + swayOffset, 0.1);
       updated.y += pushY * 0.01;
-      // Brighten when interacted with
       updated.brightness = Math.min(1, updated.brightness + force * 0.1);
     } else {
-      // Smoothly return to natural position with sway
       updated.x = lerp(updated.x, targetX, 0.03);
     }
   } else {
-    // Natural sway motion
     updated.x = lerp(updated.x, targetX, 0.03);
   }
 
@@ -177,8 +177,14 @@ export function updateMatrixChar(
 /**
  * Calculate global wave effect for coordinated movement
  */
-export function getGlobalWaveOffset(x: number, y: number, time: number): number {
-  const wave1 = Math.sin(x * 0.5 + time * 0.0002) * 0.02;
-  const wave2 = Math.sin(y * 0.3 + time * 0.00015) * 0.015;
+export function getGlobalWaveOffset(
+  x: number,
+  y: number,
+  time: number,
+  config: MatrixConfig = defaultMatrixConfig
+): number {
+  const { wave } = config;
+  const wave1 = Math.sin(x * wave.xFrequency + time * wave.xTimeSpeed) * wave.xAmplitude;
+  const wave2 = Math.sin(y * wave.yFrequency + time * wave.yTimeSpeed) * wave.yAmplitude;
   return wave1 + wave2;
 }
