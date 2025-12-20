@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
-import { MatrixRain, RippleManager } from "./components/MatrixRain";
+import { MatrixCanvas } from "./components/MatrixCanvas";
+import { RippleManager } from "./effects/RippleEffect";
 import { useInteraction } from "./hooks/useInteraction";
 import type { NormalizedPosition } from "./schemas/interaction";
 
@@ -26,7 +27,7 @@ function App() {
 
   return (
     <div ref={containerRef} className="w-full h-full bg-[#050505]">
-      <MatrixRain pointerPos={pointerPos} rippleManager={rippleManager} />
+      <MatrixCanvas pointerPos={pointerPos} rippleManager={rippleManager} />
     </div>
   );
 }
