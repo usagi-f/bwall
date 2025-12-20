@@ -14,7 +14,7 @@ export const MatrixConfigSchema = z.object({
     weight: z.enum(["normal", "bold", "100", "200", "300", "400", "500", "600", "700", "800", "900"]).default("bold"),
     /** Fallback font if custom font fails to load */
     fallback: z.string().default("monospace"),
-  }),
+  }).default({}),
 
   // Character size
   character: z.object({
@@ -27,7 +27,7 @@ export const MatrixConfigSchema = z.object({
     /** Depth-based size variation: size = minScale + depth * scaleRange */
     depthScaleMin: z.number().min(0.1).max(1).default(0.6),
     depthScaleRange: z.number().min(0).max(1).default(0.5),
-  }),
+  }).default({}),
 
   // Spacing
   spacing: z.object({
@@ -37,7 +37,7 @@ export const MatrixConfigSchema = z.object({
     rowMultiplier: z.number().min(0.5).max(5).default(1.8),
     /** Random offset for column positions (0-1) */
     columnRandomness: z.number().min(0).max(1).default(0.3),
-  }),
+  }).default({}),
 
   // Fall speed
   speed: z.object({
@@ -51,7 +51,7 @@ export const MatrixConfigSchema = z.object({
     variationAmplitude: z.number().min(0).max(1).default(0.2),
     /** Speed variation frequency */
     variationFrequency: z.number().min(0.0001).max(0.01).default(0.0003),
-  }),
+  }).default({}),
 
   // Horizontal sway
   sway: z.object({
@@ -65,7 +65,7 @@ export const MatrixConfigSchema = z.object({
     phaseSpeedRange: z.number().min(0).max(0.01).default(0.001),
     /** Y-position influence on sway */
     yInfluence: z.number().min(0).max(1).default(0.1),
-  }),
+  }).default({}),
 
   // Brightness pulsing
   brightness: z.object({
@@ -79,7 +79,7 @@ export const MatrixConfigSchema = z.object({
     breathSpeedMin: z.number().min(0.0001).max(0.01).default(0.001),
     /** Breath speed range */
     breathSpeedRange: z.number().min(0).max(0.01).default(0.002),
-  }),
+  }).default({}),
 
   // Color variation
   color: z.object({
@@ -100,7 +100,7 @@ export const MatrixConfigSchema = z.object({
     /** Depth dimming: dim = depthDimBase + depth * depthDimRange */
     depthDimBase: z.number().min(0).max(1).default(0.7),
     depthDimRange: z.number().min(0).max(1).default(0.3),
-  }),
+  }).default({}),
 
   // Life/fade transitions
   life: z.object({
@@ -110,7 +110,7 @@ export const MatrixConfigSchema = z.object({
     changeChance: z.number().min(0).max(0.001).default(0.0001),
     /** Minimum visibility threshold */
     minVisible: z.number().min(0).max(0.5).default(0.05),
-  }),
+  }).default({}),
 
   // Character changes
   characterChange: z.object({
@@ -120,7 +120,7 @@ export const MatrixConfigSchema = z.object({
     intervalRange: z.number().min(0).max(20000).default(8000),
     /** Probability of keeping the same character */
     keepChance: z.number().min(0).max(1).default(0.3),
-  }),
+  }).default({}),
 
   // Mouse/touch interaction
   interaction: z.object({
@@ -128,7 +128,7 @@ export const MatrixConfigSchema = z.object({
     avoidanceRadius: z.number().min(0).max(10).default(2.5),
     /** Avoidance strength */
     avoidanceStrength: z.number().min(0).max(5).default(1.2),
-  }),
+  }).default({}),
 
   // Global wave effect
   wave: z.object({
@@ -144,7 +144,7 @@ export const MatrixConfigSchema = z.object({
     yTimeSpeed: z.number().min(0).max(0.001).default(0.00015),
     /** Y-axis wave amplitude */
     yAmplitude: z.number().min(0).max(0.1).default(0.015),
-  }),
+  }).default({}),
 
   // Ripple effect
   ripple: z.object({
@@ -154,7 +154,7 @@ export const MatrixConfigSchema = z.object({
     saturationBoost: z.number().min(0).max(1).default(0.1),
     /** Lightness boost from ripple */
     lightnessBoost: z.number().min(0).max(1).default(0.25),
-  }),
+  }).default({}),
 });
 
 export type MatrixConfig = z.infer<typeof MatrixConfigSchema>;
