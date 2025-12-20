@@ -45,8 +45,8 @@ export interface MatrixChar {
 export function createMatrixChar(
   x: number,
   startY: number,
-  columnIndex: number,
-  rowIndex: number,
+  _columnIndex: number,
+  _rowIndex: number,
   config: MatrixConfig = defaultMatrixConfig
 ): MatrixChar {
   const depth = 0.5 + Math.random() * 0.5;

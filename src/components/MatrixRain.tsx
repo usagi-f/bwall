@@ -51,7 +51,6 @@ function createCharacterAtlas(
   const canvas = document.createElement("canvas");
   const size = 512;
   const cols = 6;
-  const rows = 6;
   const cellSize = size / cols;
 
   canvas.width = size;
@@ -154,7 +153,7 @@ function MatrixInstances({ pointerPosRef, rippleManager, config }: MatrixInstanc
   const meshRef = useRef<THREE.InstancedMesh>(null);
   const lastTimeRef = useRef(Date.now());
   const globalTimeRef = useRef(Date.now());
-  const [fontLoaded, setFontLoaded] = useState(false);
+  const [, setFontLoaded] = useState(false);
   const [atlasKey, setAtlasKey] = useState(0);
 
   // Load custom font

@@ -170,7 +170,7 @@ export function MatrixCanvas({ pointerPos, rippleManager }: MatrixCanvasProps) {
     lastTimeRef.current = timestamp;
     globalTimeRef.current = timestamp;
 
-    const { width, height, fontSize, baseCharSize } = dimsRef.current;
+    const { width, height, fontSize } = dimsRef.current;
     const halfHeight = height / 2;
 
     // Fade effect for trails
