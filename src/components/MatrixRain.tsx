@@ -79,9 +79,9 @@ function MatrixColumn({
 
   const [chars, setChars] = useState<MatrixChar[]>(() => {
     const result: MatrixChar[] = [];
-    const spacing = baseCharSize * 1.8; // More spacing between characters
+    const spacing = baseCharSize * 1.0; // Tight vertical spacing
     for (let i = 0; i < charCount; i++) {
-      const startY = viewport.height / 2 + i * spacing - Math.random() * viewport.height * 2;
+      const startY = viewport.height / 2 + i * spacing - Math.random() * viewport.height * 3;
       result.push(createMatrixChar(x, startY, columnIndex, i));
     }
     return result;
@@ -171,24 +171,24 @@ function MatrixScene({ pointerPos, rippleManager }: MatrixSceneProps) {
   const globalTimeRef = useRef(Date.now());
 
   const baseCharSize = useMemo(() => {
-    // Responsive character size - slightly larger for readability
-    const baseSize = Math.min(viewport.width, viewport.height) * 0.025;
-    return Math.max(0.35, Math.min(0.9, baseSize));
+    // Smaller character size for dense display
+    const baseSize = Math.min(viewport.width, viewport.height) * 0.012;
+    return Math.max(0.15, Math.min(0.4, baseSize));
   }, [viewport.width, viewport.height]);
 
   const columns = useMemo(() => {
-    const spacing = baseCharSize * 2.0; // Wider spacing for organic feel
-    const columnCount = Math.ceil(viewport.width / spacing) + 2;
+    const spacing = baseCharSize * 1.1; // Tighter spacing for dense feel
+    const columnCount = Math.ceil(viewport.width / spacing) + 4;
     const startX = -viewport.width / 2 - spacing;
 
     return Array.from({ length: columnCount }, (_, i) => ({
-      x: startX + i * spacing + (Math.random() - 0.5) * spacing * 0.3, // Slight randomness
+      x: startX + i * spacing + (Math.random() - 0.5) * spacing * 0.2,
       index: i,
     }));
   }, [viewport.width, baseCharSize]);
 
   const charCountPerColumn = useMemo(() => {
-    return Math.ceil((viewport.height * 1.5) / (baseCharSize * 1.8)) + 3;
+    return Math.ceil((viewport.height * 2.5) / (baseCharSize * 1.0)) + 10;
   }, [viewport.height, baseCharSize]);
 
   // Update global time and ripples
