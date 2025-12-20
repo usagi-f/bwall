@@ -121,7 +121,6 @@ function MatrixColumn({
             color={color}
             anchorX="center"
             anchorY="middle"
-            font="/fonts/JetBrainsMono-Bold.woff"
             characters="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
           >
             {char.char}
