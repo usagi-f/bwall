@@ -7,7 +7,7 @@ export const MatrixConfigSchema = z.object({
   // Font settings
   font: z.object({
     /** URL to custom font file (woff/woff2). If null, uses system monospace */
-    url: z.string().nullable().default("/fonts/Saved-by-Zero-Rg.woff"),
+    url: z.string().nullable().default("/bwall/fonts/Saved-by-Zero-Rg.woff"),
     /** Font family name to register */
     family: z.string().default("MatrixFont"),
     /** Font weight */
