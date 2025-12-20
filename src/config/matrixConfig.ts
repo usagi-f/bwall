@@ -7,7 +7,7 @@ export const MatrixConfigSchema = z.object({
   // Font settings
   font: z.object({
     /** URL to custom font file (woff/woff2). If null, uses system monospace */
-    url: z.string().nullable().default("/fonts/sample.woff"),
+    url: z.string().nullable().default("/fonts/Saved-by-Zero-Rg.woff"),
     /** Font family name to register */
     family: z.string().default("MatrixFont"),
     /** Font weight */
@@ -21,9 +21,9 @@ export const MatrixConfigSchema = z.object({
     /** Base size multiplier (0.01 - 0.1) */
     sizeMultiplier: z.number().min(0.01).max(0.1).default(0.025),
     /** Minimum size in viewport units */
-    minSize: z.number().min(0.1).max(1).default(0.35),
+    minSize: z.number().min(0.1).max(1).default(0.15),
     /** Maximum size in viewport units */
-    maxSize: z.number().min(0.5).max(2).default(0.9),
+    maxSize: z.number().min(0.1).max(2).default(0.15),
     /** Depth-based size variation: size = minScale + depth * scaleRange */
     depthScaleMin: z.number().min(0.1).max(1).default(0.6),
     depthScaleRange: z.number().min(0).max(1).default(0.5),
@@ -32,7 +32,7 @@ export const MatrixConfigSchema = z.object({
   // Spacing
   spacing: z.object({
     /** Column spacing multiplier (relative to char size) */
-    columnMultiplier: z.number().min(0.5).max(5).default(2.0),
+    columnMultiplier: z.number().min(0.5).max(5).default(1.0),
     /** Row spacing multiplier (relative to char size) */
     rowMultiplier: z.number().min(0.5).max(5).default(1.8),
     /** Random offset for column positions (0-1) */
@@ -42,7 +42,7 @@ export const MatrixConfigSchema = z.object({
   // Fall speed
   speed: z.object({
     /** Base fall speed minimum */
-    min: z.number().min(0.01).max(1).default(0.08),
+    min: z.number().min(0.01).max(1).default(0.01),
     /** Base fall speed range (added to min) */
     range: z.number().min(0).max(1).default(0.12),
     /** Speed multiplier applied to deltaTime */
@@ -56,7 +56,7 @@ export const MatrixConfigSchema = z.object({
   // Horizontal sway
   sway: z.object({
     /** Minimum sway amplitude */
-    amplitudeMin: z.number().min(0).max(0.5).default(0.02),
+    amplitudeMin: z.number().min(0).max(0.5).default(0.05),
     /** Sway amplitude range (added to min) */
     amplitudeRange: z.number().min(0).max(0.5).default(0.04),
     /** Phase speed minimum */
@@ -70,15 +70,15 @@ export const MatrixConfigSchema = z.object({
   // Brightness pulsing
   brightness: z.object({
     /** Base brightness minimum */
-    baseMin: z.number().min(0).max(1).default(0.3),
+    baseMin: z.number().min(0).max(1).default(0.8),
     /** Base brightness range */
     baseRange: z.number().min(0).max(1).default(0.4),
     /** Breath effect amplitude */
-    breathAmplitude: z.number().min(0).max(0.5).default(0.15),
+    breathAmplitude: z.number().min(0).max(0.5).default(0.5),
     /** Breath speed minimum */
-    breathSpeedMin: z.number().min(0.0001).max(0.01).default(0.001),
+    breathSpeedMin: z.number().min(0.0001).max(0.01).default(0.01),
     /** Breath speed range */
-    breathSpeedRange: z.number().min(0).max(0.01).default(0.002),
+    breathSpeedRange: z.number().min(0).max(0.01).default(0.01),
   }).default({}),
 
   // Color variation
@@ -86,7 +86,7 @@ export const MatrixConfigSchema = z.object({
     /** Base hue (0-1, where 0.33 is green) */
     baseHue: z.number().min(0).max(1).default(0.36),
     /** Hue shift range (random per character) */
-    hueShiftRange: z.number().min(0).max(0.5).default(0.15),
+    hueShiftRange: z.number().min(0).max(0.5).default(0.3),
     /** Base saturation */
     baseSaturation: z.number().min(0).max(1).default(0.6),
     /** Life-based saturation addition */
@@ -153,7 +153,7 @@ export const MatrixConfigSchema = z.object({
     /** Saturation boost from ripple */
     saturationBoost: z.number().min(0).max(1).default(0.1),
     /** Lightness boost from ripple */
-    lightnessBoost: z.number().min(0).max(1).default(0.25),
+    lightnessBoost: z.number().min(0).max(1).default(0.4),
   }).default({}),
 });
 
