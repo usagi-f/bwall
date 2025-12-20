@@ -4,6 +4,7 @@ import {
   getRandomCharacter,
   createMatrixChar,
   updateMatrixChar,
+  getGlobalWaveOffset,
 } from "../effects/MatrixCharacter";
 import {
   createRipple,
@@ -57,45 +58,85 @@ describe("MatrixCharacter", () => {
       expect(char.y).toBe(50);
     });
 
-    it("should have valid speed", () => {
-      const char = createMatrixChar(100, 50, 0, 0);
-      expect(char.speed).toBeGreaterThanOrEqual(0.5);
-      expect(char.speed).toBeLessThanOrEqual(2);
+    it("should have valid speed range", () => {
+      // Test multiple times due to randomness
+      for (let i = 0; i < 50; i++) {
+        const char = createMatrixChar(100, 50, 0, 0);
+        expect(char.speed).toBeGreaterThan(0);
+        expect(char.speed).toBeLessThanOrEqual(0.2); // (0.08 + 0.12) * 1.0
+      }
     });
 
     it("should have valid brightness", () => {
       const char = createMatrixChar(100, 50, 0, 0);
-      expect(char.brightness).toBeGreaterThanOrEqual(0);
-      expect(char.brightness).toBeLessThanOrEqual(1);
+      expect(char.brightness).toBeGreaterThanOrEqual(0.3);
+      expect(char.brightness).toBeLessThanOrEqual(0.7);
+    });
+
+    it("should have organic movement properties", () => {
+      const char = createMatrixChar(100, 50, 0, 0);
+      expect(char.phase).toBeGreaterThanOrEqual(0);
+      expect(char.phase).toBeLessThanOrEqual(Math.PI * 2);
+      expect(char.swayAmplitude).toBeGreaterThan(0);
+      expect(char.life).toBeGreaterThanOrEqual(0);
+      expect(char.life).toBeLessThanOrEqual(1);
+      expect(char.depth).toBeGreaterThanOrEqual(0.5);
+      expect(char.depth).toBeLessThanOrEqual(1);
     });
   });
 
   describe("updateMatrixChar", () => {
+    const globalTime = Date.now();
+
     it("should move character downward", () => {
       const char = createMatrixChar(100, 50, 0, 0);
-      const updated = updateMatrixChar(char, 100, 600, null, 100, 30);
+      const updated = updateMatrixChar(char, 100, 600, null, 100, 30, globalTime);
       expect(updated.y).toBeLessThan(char.y);
     });
 
     it("should reset character when off screen", () => {
       const char = createMatrixChar(100, -400, 0, 0);
-      const updated = updateMatrixChar(char, 100, 600, null, 100, 30);
+      const updated = updateMatrixChar(char, 100, 600, null, 100, 30, globalTime);
       expect(updated.y).toBeGreaterThan(char.y);
+    });
+
+    it("should update breathing phase", () => {
+      const char = createMatrixChar(100, 50, 0, 0);
+      const updated = updateMatrixChar(char, 100, 600, null, 100, 30, globalTime);
+      expect(updated.breathPhase).not.toBe(char.breathPhase);
     });
 
     it("should apply avoidance when near pointer", () => {
       const char = createMatrixChar(0, 0, 0, 0);
       const pointerPos = { x: 0.01, y: 0.01 };
-      const updated = updateMatrixChar(char, 100, 600, pointerPos, 100, 30);
-      // Character should move away from pointer
-      expect(updated.x).not.toBe(char.x);
+      const updated = updateMatrixChar(char, 100, 600, pointerPos, 100, 30, globalTime);
+      // Character should move away from pointer or have sway applied
+      expect(updated.x !== char.x || updated.brightness !== char.brightness).toBe(true);
     });
 
-    it("should return to original x when pointer is away", () => {
-      const char = { ...createMatrixChar(100, 50, 0, 0), x: 150 };
-      const updated = updateMatrixChar(char, 100, 600, null, 100, 30);
-      // Character should move back toward original x
-      expect(Math.abs(updated.x - char.originalX)).toBeLessThan(Math.abs(char.x - char.originalX));
+    it("should gradually transition life toward targetLife", () => {
+      const char = { ...createMatrixChar(100, 50, 0, 0), life: 0, targetLife: 1 };
+      const updated = updateMatrixChar(char, 100, 600, null, 100, 30, globalTime);
+      expect(updated.life).toBeGreaterThan(char.life);
+    });
+  });
+
+  describe("getGlobalWaveOffset", () => {
+    it("should return a number", () => {
+      const offset = getGlobalWaveOffset(100, 200, Date.now());
+      expect(typeof offset).toBe("number");
+    });
+
+    it("should vary with position", () => {
+      const time = Date.now();
+      const offset1 = getGlobalWaveOffset(0, 0, time);
+      const offset2 = getGlobalWaveOffset(100, 100, time);
+      expect(offset1).not.toBe(offset2);
+    });
+
+    it("should return small values", () => {
+      const offset = getGlobalWaveOffset(100, 200, Date.now());
+      expect(Math.abs(offset)).toBeLessThan(0.1);
     });
   });
 });

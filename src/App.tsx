@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { MatrixRain, RippleManager } from "./components/MatrixRain";
 import { useInteraction } from "./hooks/useInteraction";
 import type { NormalizedPosition } from "./schemas/interaction";
@@ -24,16 +24,9 @@ function App() {
 
   const { containerRef } = useInteraction(handlers);
 
-  const handleRippleAdd = useCallback(
-    (position: NormalizedPosition) => {
-      rippleManager.addRipple(position);
-    },
-    [rippleManager]
-  );
-
   return (
-    <div ref={containerRef} className="w-full h-full bg-matrix-black">
-      <MatrixRain pointerPos={pointerPos} onRippleAdd={handleRippleAdd} />
+    <div ref={containerRef} className="w-full h-full bg-[#050505]">
+      <MatrixRain pointerPos={pointerPos} rippleManager={rippleManager} />
     </div>
   );
 }
