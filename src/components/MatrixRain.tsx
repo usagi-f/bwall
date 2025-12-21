@@ -3,6 +3,8 @@ import { useCallback, useMemo, useRef, useEffect, useState } from "react";
 import * as THREE from "three";
 import {
   type MatrixChar,
+  type GravityDirection,
+  DEFAULT_GRAVITY,
   createMatrixChar,
   updateMatrixChar,
   getGlobalWaveOffset,
@@ -144,11 +146,12 @@ const fragmentShader = `
 
 interface MatrixInstancesProps {
   pointerPosRef: React.RefObject<NormalizedPosition | null>;
+  gravityRef: React.RefObject<GravityDirection>;
   rippleManager: RippleManager;
   config: MatrixConfig;
 }
 
-function MatrixInstances({ pointerPosRef, rippleManager, config }: MatrixInstancesProps) {
+function MatrixInstances({ pointerPosRef, gravityRef, rippleManager, config }: MatrixInstancesProps) {
   const { viewport } = useThree();
   const meshRef = useRef<THREE.InstancedMesh>(null);
   const lastTimeRef = useRef(Date.now());
@@ -303,7 +306,8 @@ function MatrixInstances({ pointerPosRef, rippleManager, config }: MatrixInstanc
         config.interaction.avoidanceRadius,
         config.interaction.avoidanceStrength,
         globalTimeRef.current,
-        config
+        config,
+        gravityRef.current
       );
       charsRef.current[i] = updated;
 
@@ -364,13 +368,17 @@ function MatrixInstances({ pointerPosRef, rippleManager, config }: MatrixInstanc
 
 interface MatrixRainProps {
   pointerPos: NormalizedPosition | null;
+  gravity?: GravityDirection;
   rippleManager: RippleManager;
   config?: MatrixConfig;
 }
 
-export function MatrixRain({ pointerPos, rippleManager, config = defaultMatrixConfig }: MatrixRainProps) {
+export function MatrixRain({ pointerPos, gravity = DEFAULT_GRAVITY, rippleManager, config = defaultMatrixConfig }: MatrixRainProps) {
   const pointerPosRef = useRef<NormalizedPosition | null>(pointerPos);
   pointerPosRef.current = pointerPos;
+
+  const gravityRef = useRef<GravityDirection>(gravity);
+  gravityRef.current = gravity;
 
   const handleCreated = useCallback(() => {
     // Canvas is ready
@@ -384,7 +392,7 @@ export function MatrixRain({ pointerPos, rippleManager, config = defaultMatrixCo
       style={{ background: "#050505" }}
     >
       <color attach="background" args={["#050505"]} />
-      <MatrixInstances pointerPosRef={pointerPosRef} rippleManager={rippleManager} config={config} />
+      <MatrixInstances pointerPosRef={pointerPosRef} gravityRef={gravityRef} rippleManager={rippleManager} config={config} />
     </Canvas>
   );
 }

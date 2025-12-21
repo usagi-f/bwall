@@ -90,6 +90,17 @@ function easeInOut(t: number): number {
 }
 
 /**
+ * Gravity direction type
+ */
+export interface GravityDirection {
+  x: number; // -1 (left) to 1 (right)
+  y: number; // -1 (down) to 1 (up)
+}
+
+/** Default gravity (straight down) */
+export const DEFAULT_GRAVITY: GravityDirection = { x: 0, y: -1 };
+
+/**
  * Update character with organic, lifelike movement
  */
 export function updateMatrixChar(
@@ -101,7 +112,8 @@ export function updateMatrixChar(
   avoidanceRadius: number,
   avoidanceStrength: number,
   globalTime: number,
-  config: MatrixConfig = defaultMatrixConfig
+  config: MatrixConfig = defaultMatrixConfig,
+  gravity: GravityDirection = DEFAULT_GRAVITY
 ): MatrixChar {
   const updated = { ...char };
   const { speed, sway, brightness, life, characterChange } = config;
@@ -110,13 +122,20 @@ export function updateMatrixChar(
   updated.phase += char.phaseSpeed * deltaTime;
   updated.breathPhase += char.breathSpeed * deltaTime;
 
-  // Organic falling with speed variation
+  // Organic falling with speed variation (now using gravity direction)
   const speedVariation = 1 + Math.sin(globalTime * speed.variationFrequency + char.phase) * speed.variationAmplitude;
-  updated.y -= char.speed * deltaTime * speed.multiplier * speedVariation;
+  const fallSpeed = char.speed * deltaTime * speed.multiplier * speedVariation;
 
-  // Gentle horizontal sway
+  // Apply gravity direction to movement
+  updated.x += gravity.x * fallSpeed;
+  updated.y += gravity.y * fallSpeed;
+
+  // Gentle horizontal sway (perpendicular to gravity)
   const swayOffset = Math.sin(updated.phase + updated.y * sway.yInfluence) * char.swayAmplitude;
-  const targetX = char.originalX + swayOffset;
+  // Sway perpendicular to gravity direction
+  const swayX = -gravity.y * swayOffset; // perpendicular to gravity
+  const swayY = gravity.x * swayOffset;
+  const targetX = char.originalX + swayX;
 
   // Breathing brightness effect
   const breathEffect = Math.sin(updated.breathPhase) * brightness.breathAmplitude;
@@ -130,9 +149,47 @@ export function updateMatrixChar(
     updated.targetLife = Math.random() > 0.2 ? 0.7 + Math.random() * 0.3 : 0.1 + Math.random() * 0.2;
   }
 
-  // Reset if off screen
-  if (updated.y < -screenHeight / 2 - 20) {
-    updated.y = screenHeight / 2 + 10 + Math.random() * 30;
+  // Reset if off screen (check all edges based on gravity direction)
+  const halfWidth = screenWidth / 2;
+  const halfHeight = screenHeight / 2;
+  const margin = 20;
+
+  let needsReset = false;
+  if (gravity.y < -0.5 && updated.y < -halfHeight - margin) {
+    // Falling down, went off bottom
+    needsReset = true;
+    updated.y = halfHeight + 10 + Math.random() * 30;
+  } else if (gravity.y > 0.5 && updated.y > halfHeight + margin) {
+    // Falling up, went off top
+    needsReset = true;
+    updated.y = -halfHeight - 10 - Math.random() * 30;
+  } else if (gravity.x < -0.5 && updated.x < -halfWidth - margin) {
+    // Falling left, went off left
+    needsReset = true;
+    updated.x = halfWidth + 10 + Math.random() * 30;
+  } else if (gravity.x > 0.5 && updated.x > halfWidth + margin) {
+    // Falling right, went off right
+    needsReset = true;
+    updated.x = -halfWidth - 10 - Math.random() * 30;
+  }
+
+  // Also check diagonal cases
+  if (!needsReset) {
+    const isOffScreen =
+      updated.x < -halfWidth - margin ||
+      updated.x > halfWidth + margin ||
+      updated.y < -halfHeight - margin ||
+      updated.y > halfHeight + margin;
+
+    if (isOffScreen) {
+      needsReset = true;
+      // Reset to opposite edge based on gravity
+      updated.x = char.originalX - gravity.x * (halfHeight + 10 + Math.random() * 30);
+      updated.y = -gravity.y * (halfHeight + 10 + Math.random() * 30);
+    }
+  }
+
+  if (needsReset) {
     updated.char = getRandomCharacter();
     updated.baseBrightness = brightness.baseMin + Math.random() * brightness.baseRange;
     updated.targetLife = Math.random() > 0.3 ? 0.8 + Math.random() * 0.2 : 0.2;
@@ -162,14 +219,16 @@ export function updateMatrixChar(
       const force = easeInOut(1 - normalizedDist) * avoidanceStrength;
       const pushX = (dx / distance) * force;
       const pushY = (dy / distance) * force * 0.3;
-      updated.x = lerp(updated.x, char.originalX + pushX + swayOffset, 0.1);
-      updated.y += pushY * 0.01;
+      updated.x = lerp(updated.x, char.originalX + pushX + swayX, 0.1);
+      updated.y += pushY * 0.01 + swayY * 0.03;
       updated.brightness = Math.min(1, updated.brightness + force * 0.1);
     } else {
       updated.x = lerp(updated.x, targetX, 0.03);
+      updated.y += swayY * 0.01; // Apply perpendicular sway
     }
   } else {
     updated.x = lerp(updated.x, targetX, 0.03);
+    updated.y += swayY * 0.01; // Apply perpendicular sway
   }
 
   return updated;
