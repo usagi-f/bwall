@@ -307,7 +307,7 @@ function MatrixInstances({ pointerPosRef, gravityRef, rippleManager, config }: M
         config.interaction.avoidanceStrength,
         globalTimeRef.current,
         config,
-        gravityRef.current
+        gravityRef.current ?? DEFAULT_GRAVITY
       );
       charsRef.current[i] = updated;
 
