@@ -50,6 +50,9 @@ function App() {
             <p className="text-gray-500 text-sm mt-4">
               許可しなくても通常通り動作します
             </p>
+            <span className="absolute bottom-2 right-2 text-gray-600 text-xs">
+              {__COMMIT_HASH__}
+            </span>
           </div>
         </div>
       )}
